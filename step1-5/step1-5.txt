@@ -1,0 +1,50 @@
+Python 3.14.8 (tags/v3.14.8:8e6e75d, Sep 30 2026, 18:19:33) [MSC v.1944 64 bit (AMD64)] on win32
+Enter "help" below or click "Help" above for more information.
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Welcome to the BPA Snack Bar!
+-----------------------------
+Welcome to the BPA Snack Bar!
+-----------------------------
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Welcome to the BPA Snack Bar!
+-----------------------------
+Welcome to the BPA Snack Bar!
+-----------------------------
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Hello, Avery!
+Hello, Blake!
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Hello, Avery!
+Hello, Blake!
+Casey scored 92
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Total: $21.35
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Total: $21.35
+28
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Total: $21.35
+28
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Two rooms: 240 square feet
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+Tip: $8.00
+>>> 
+======== RESTART: C:/Users/mc_iprorokov27/Documents/GitHub/programming/step1-5/step1-5.py =======
+95: A
+83: B
+61: F
+>>> a
+Traceback (most recent call last):
+  File "<pyshell#0>", line 1, in <module>
+    a
+NameError: name 'a' is not defined

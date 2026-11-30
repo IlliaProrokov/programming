@@ -1,0 +1,7 @@
+def cheer(team):
+    print(f" GO {team}! ", end="")
+
+for i in range(25):
+    cheer("bees")
+    cheer("bucks")
+    cheer("blue Devils")

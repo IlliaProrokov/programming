@@ -1,4 +1,4 @@
-# Name: Illia Prorokov
+ # Name: Illia Prorokov
 # Problem 1: A welcome banner
 
 def print_banner():
