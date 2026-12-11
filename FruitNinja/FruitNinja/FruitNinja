@@ -1,0 +1,274 @@
+import math
+import random
+import sys
+import pygame
+
+WIDTH = 800
+HEIGHT = 500
+FPS = 60
+
+pygame.init()
+pygame.display.set_caption('Fruit Ninja Pro')
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+clock = pygame.time.Clock()
+
+WHITE = (255, 255, 255)
+BG_COLOR = (25, 22, 34)
+GRID_COLOR = (35, 31, 48)
+
+font = pygame.font.SysFont('Arial', 32, bold=True)
+big_font = pygame.font.SysFont('Arial', 68, bold=True)
+
+FRUIT_TYPES = {
+    'melon': {'outer': (39, 174, 96), 'inner': (231, 76, 60), 'radius': 36},
+    'orange': {'outer': (230, 126, 34), 'inner': (243, 156, 18), 'radius': 30},
+    'pomegranate': {'outer': (192, 57, 43), 'inner': (255, 118, 117), 'radius': 28},
+    'guava': {'outer': (163, 203, 56), 'inner': (253, 167, 223), 'radius': 30},
+    'bomb': {'outer': (30, 30, 35), 'inner': (255, 71, 87), 'radius': 30},
+}
+
+active_objects = []
+halves = []
+particles = []
+blade_trail = []
+shake_timer = 0
+flash_alpha = 0
+
+
+def spawn_wave(score):
+    count = random.randint(1, min(4, 2 + score // 10))
+    for _ in range(count):
+        kind = random.choices(
+            ['melon', 'orange', 'pomegranate', 'guava', 'bomb'],
+            weights=[22, 22, 22, 22, 12],
+            k=1
+        )[0]
+        active_objects.append({
+            'type': kind,
+            'x': random.randint(120, WIDTH - 120),
+            'y': HEIGHT + 40,
+            'vx': random.uniform(-3.5, 3.5),
+            'vy': random.uniform(-15.5, -12.0),
+            'angle': random.uniform(0, 360),
+            'v_angle': random.uniform(-4, 4),
+            'radius': FRUIT_TYPES[kind]['radius'],
+        })
+
+
+def create_slice_effects(obj):
+    info = FRUIT_TYPES[obj['type']]
+    # Створюємо дві половинки, які розлітаються врізнобіч
+    for side in (-1, 1):
+        halves.append({
+            'type': obj['type'],
+            'x': obj['x'] + side * 10,
+            'y': obj['y'],
+            'vx': obj['vx'] + side * random.uniform(2.5, 5.0),
+            'vy': obj['vy'] - random.uniform(1.0, 3.0),
+            'angle': obj['angle'],
+            'v_angle': side * random.uniform(4, 8),
+            'side': side,
+            'radius': obj['radius'],
+        })
+    # Бризки соку
+    for _ in range(18):
+        angle = random.uniform(0, 2 * math.pi)
+        speed = random.uniform(2, 8)
+        particles.append({
+            'x': obj['x'],
+            'y': obj['y'],
+            'vx': math.cos(angle) * speed,
+            'vy': math.sin(angle) * speed,
+            'color': info['inner'],
+            'life': random.randint(20, 35),
+            'size': random.randint(3, 6),
+        })
+
+
+def draw_background():
+    screen.fill(BG_COLOR)
+    for x in range(0, WIDTH, 40):
+        pygame.draw.line(screen, GRID_COLOR, (x, 0), (x, HEIGHT))
+    for y in range(0, HEIGHT, 40):
+        pygame.draw.line(screen, GRID_COLOR, (0, y), (WIDTH, y))
+
+
+def draw_fruit(surf, kind, x, y, radius, angle):
+    cx, cy = int(x), int(y)
+    info = FRUIT_TYPES[kind]
+    if kind == 'bomb':
+        pygame.draw.circle(surf, info['outer'], (cx, cy), radius)
+        pygame.draw.circle(surf, (70, 70, 80), (cx - 8, cy - 8), 8)
+        # Гніт та іскра
+        fuse_x = cx + int(math.cos(math.radians(angle)) * (radius + 10))
+        fuse_y = cy + int(math.sin(math.radians(angle)) * (radius + 10))
+        pygame.draw.line(surf, (200, 180, 140), (cx, cy), (fuse_x, fuse_y), 3)
+        spark_color = random.choice([(255, 255, 0), (255, 100, 0), (255, 255, 255)])
+        pygame.draw.circle(surf, spark_color, (fuse_x, fuse_y), random.randint(4, 7))
+    else:
+        pygame.draw.circle(surf, info['outer'], (cx, cy), radius)
+        pygame.draw.circle(surf, info['inner'], (cx, cy), radius - 5)
+        # Деталі всередині фрукта (кісточки / часточки)
+        for i in range(6):
+            a = math.radians(angle + i * 60)
+            px = cx + int(math.cos(a) * (radius * 0.45))
+            py = cy + int(math.sin(a) * (radius * 0.45))
+            if kind == 'melon':
+                pygame.draw.circle(surf, (30, 30, 30), (px, py), 2)
+            else:
+                pygame.draw.line(surf, info['outer'], (cx, cy), (px, py), 2)
+
+
+def draw_half(surf, half):
+    r = half['radius']
+    temp = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+    draw_fruit(temp, half['type'], r, r, r, 0)
+    # Обрізаємо половину текстури
+    if half['side'] == -1:
+        temp.fill((0, 0, 0, 0), (r, 0, r, r * 2))
+    else:
+        temp.fill((0, 0, 0, 0), (0, 0, r, r * 2))
+    rotated = pygame.transform.rotate(temp, half['angle'])
+    rect = rotated.get_rect(center=(int(half['x']), int(half['y'])))
+    surf.blit(rotated, rect)
+
+
+def draw_heart(x, y, alive):
+    color = (255, 71, 87) if alive else (70, 70, 85)
+    pygame.draw.circle(screen, color, (x - 6, y), 7)
+    pygame.draw.circle(screen, color, (x + 6, y), 7)
+    pygame.draw.polygon(screen, color, [(x - 13, y + 2), (x + 13, y + 2), (x, y + 16)])
+
+
+def draw_text(text, used_font, x, y, color=WHITE):
+    surf = used_font.render(text, True, color)
+    rect = surf.get_rect(midtop=(x, y))
+    screen.blit(surf, rect)
+
+
+def show_screen(title, subtitle, final_score=None):
+    while True:
+        clock.tick(FPS)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type in (pygame.KEYUP, pygame.MOUSEBUTTONUP):
+                return
+
+        draw_background()
+        draw_text(title, big_font, WIDTH // 2, HEIGHT // 4)
+        if final_score is not None:
+            draw_text(f"Твій рахунок: {final_score}", font, WIDTH // 2, HEIGHT // 2)
+        draw_text(subtitle, font, WIDTH // 2, int(HEIGHT * 0.72), (180, 180, 200))
+        pygame.display.flip()
+
+
+show_screen("FRUIT NINJA", "Клікни мишкою або натисни клавішу")
+
+while True:
+    score = 0
+    lives = 3
+    active_objects.clear()
+    halves.clear()
+    particles.clear()
+    blade_trail.clear()
+    spawn_timer = 0
+    game_over = False
+
+    while not game_over:
+        clock.tick(FPS)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+
+        mouse_pos = pygame.mouse.get_pos()
+        blade_trail.append(mouse_pos)
+        if len(blade_trail) > 10:
+            blade_trail.pop(0)
+
+        spawn_timer -= 1
+        if spawn_timer <= 0 and len(active_objects) < 2:
+            spawn_wave(score)
+            spawn_timer = random.randint(45, 80)
+
+        # Оновлення цілих фруктів
+        for obj in active_objects[:]:
+            obj['x'] += obj['vx']
+            obj['y'] += obj['vy']
+            obj['vy'] += 0.25  # Гравітація
+            obj['angle'] += obj['v_angle']
+
+            # Перевірка розрізання мишкою
+            dist = math.hypot(mouse_pos[0] - obj['x'], mouse_pos[1] - obj['y'])
+            if dist < obj['radius'] + 8:
+                if obj['type'] == 'bomb':
+                    lives -= 1
+                    shake_timer = 15
+                    flash_alpha = 180
+                    create_slice_effects(obj)
+                    if lives <= 0:
+                        game_over = True
+                else:
+                    score += 1
+                    create_slice_effects(obj)
+                active_objects.remove(obj)
+                continue
+
+            if obj['y'] > HEIGHT + 60:
+                active_objects.remove(obj)
+
+        # Оновлення половинок
+        for h in halves[:]:
+            h['x'] += h['vx']
+            h['y'] += h['vy']
+            h['vy'] += 0.28
+            h['angle'] += h['v_angle']
+            if h['y'] > HEIGHT + 60:
+                halves.remove(h)
+
+        # Оновлення бризок соку
+        for p in particles[:]:
+            p['x'] += p['vx']
+            p['y'] += p['vy']
+            p['vy'] += 0.15
+            p['life'] -= 1
+            if p['life'] <= 0:
+                particles.remove(p)
+
+        # Малювання
+        draw_background()
+
+        for p in particles:
+            pygame.draw.circle(screen, p['color'], (int(p['x']), int(p['y'])), p['size'])
+
+        for h in halves:
+            draw_half(screen, h)
+
+        for obj in active_objects:
+            draw_fruit(screen, obj['type'], obj['x'], obj['y'], obj['radius'], obj['angle'])
+
+        # Слід від меча
+        if len(blade_trail) > 1:
+            for i in range(1, len(blade_trail)):
+                thickness = int((i / len(blade_trail)) * 8) + 1
+                pygame.draw.line(screen, (116, 185, 255), blade_trail[i - 1], blade_trail[i], thickness)
+                pygame.draw.line(screen, WHITE, blade_trail[i - 1], blade_trail[i], max(1, thickness // 2))
+
+        # Інтерфейс
+        draw_text(f"Рахунок: {score}", font, 110, 15)
+        for i in range(3):
+            draw_heart(WIDTH - 120 + i * 40, 28, i < lives)
+
+        # Спалах при вибуху бомби
+        if flash_alpha > 0:
+            flash_surf = pygame.Surface((WIDTH, HEIGHT))
+            flash_surf.fill((255, 255, 255))
+            flash_surf.set_alpha(flash_alpha)
+            screen.blit(flash_surf, (0, 0))
+            flash_alpha = max(0, flash_alpha - 15)
+
+        pygame.display.flip()
+
+    show_screen("GAME OVER", "Клікни, щоб зіграти ще раз", score)
